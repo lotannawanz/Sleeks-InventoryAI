@@ -1,0 +1,41 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: sleeks_postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sleeks_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sleeks_secret_2024}
+      POSTGRES_DB: ${POSTGRES_DB:-sleeks_inventory}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sleeks_admin} -d ${POSTGRES_DB:-sleeks_inventory}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: sleeks_backend
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-sleeks_admin}:${POSTGRES_PASSWORD:-sleeks_secret_2024}@db:5432/${POSTGRES_DB:-sleeks_inventory}
+      SECRET_KEY: ${SECRET_KEY:-dev_secret_key_change_in_production}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./backend/app:/app/app
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
